@@ -16,8 +16,12 @@ import (
 	"github.com/pocketbase/pocketbase/tools/hook"
 
 	"github.com/SebasXeon/pocketdesk/internal/config"
+	"github.com/SebasXeon/pocketdesk/internal/events"
+	"github.com/SebasXeon/pocketdesk/internal/ingest"
 	"github.com/SebasXeon/pocketdesk/internal/crypto"
 	"github.com/SebasXeon/pocketdesk/internal/jobs"
+	"github.com/SebasXeon/pocketdesk/internal/webhook"
+	"github.com/SebasXeon/pocketdesk/internal/whatsapp"
 	"github.com/SebasXeon/pocketdesk/web"
 )
 
@@ -27,6 +31,9 @@ type Services struct {
 	Cfg    config.Config
 	Cipher *crypto.Cipher
 	Queue  *jobs.Queue
+
+	WhatsApp *whatsapp.Client
+	Emit     events.Emitter
 }
 
 // NewServices builds the services for app. It fails without a valid key.
@@ -96,5 +103,18 @@ func Setup(svc *Services, e *core.ServeEvent) error {
 
 // registerFeatures is extended milestone by milestone.
 func registerFeatures(svc *Services, e *core.ServeEvent) error {
+	wa := whatsapp.New(svc.App.Logger().With("component", "whatsapp"))
+	if svc.Cfg.WhatsAppBaseURL != "" {
+		wa.SetBaseURL(svc.Cfg.WhatsAppBaseURL)
+	}
+	svc.WhatsApp = wa
+	svc.Emit = events.QueueEmitter(svc.Queue)
+
+	in := ingest.New(svc.App, svc.Cipher, wa, svc.Emit)
+	svc.Queue.Register(ingest.JobKind, in.HandleJob)
+	(&webhook.Handler{Cipher: svc.Cipher, Queue: svc.Queue}).Register(e.Router)
+
+	// Automations consume events from M6 on; until then they are discarded.
+	svc.Queue.Register(events.JobKind, func(context.Context, *jobs.Job) error { return nil })
 	return nil
 }
