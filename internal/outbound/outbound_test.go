@@ -238,6 +238,27 @@ func TestMetaErrors(t *testing.T) {
 	}
 }
 
+// Once Meta accepts a message, a failure to store its id must not make the job
+// retry and send it again.
+func TestSentButUnsavedIsNotResent(t *testing.T) {
+	f := newFixture(t)
+	conv := f.conversation(t, time.Now(), "15550001111")
+	first, _ := f.s.Send(conv, Reply{Body: "one", Author: user})
+	f.drain(t)
+	// The fake answers wamid.sent.1 again, which collides with the first message.
+	second, _ := f.s.Send(conv, Reply{Body: "two", Author: user})
+	f.drain(t)
+	if len(f.meta.sends) != 2 {
+		t.Fatalf("%d sends, want 2", len(f.meta.sends))
+	}
+	if got := f.reload(t, first); got.GetString("wa_message_id") != "wamid.sent.1" {
+		t.Fatalf("first message %v", got.PublicExport())
+	}
+	if got := f.reload(t, second); got.GetString("status") != "sent" || got.GetString("wa_message_id") != "" {
+		t.Fatalf("second message %v", got.PublicExport())
+	}
+}
+
 func TestValidation(t *testing.T) {
 	f := newFixture(t)
 	conv := f.conversation(t, time.Now(), "15550001111")

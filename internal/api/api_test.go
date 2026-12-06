@@ -210,8 +210,8 @@ func TestConversationRoutes(t *testing.T) {
 		ExpectedStatus: 204,
 	})
 	run(t, agentID, tests.ApiScenario{
-		Name: "run agent without AI wired", Method: http.MethodPost, URL: "/api/pd/conversations/" + openConv + "/run-agent",
-		Body: strings.NewReader(`{"agent_id":"x"}`), ExpectedStatus: 400, ExpectedContent: []string{"not available"},
+		Name: "run agent while AI is off", Method: http.MethodPost, URL: "/api/pd/conversations/" + openConv + "/run-agent",
+		Body: strings.NewReader(`{"agent_id":"x"}`), ExpectedStatus: 400, ExpectedContent: []string{"AI is turned off"},
 	})
 }
 

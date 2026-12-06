@@ -28,6 +28,9 @@ type Config struct {
 	// SourceURL (PD_SOURCE_URL) is where users of this instance can get its
 	// source code, as the AGPL requires.
 	SourceURL string
+	// AIToolsAllowPrivate (PD_AI_TOOLS_ALLOW_PRIVATE=1) lets admin-defined
+	// HTTP tools call private and local addresses. For development only.
+	AIToolsAllowPrivate bool
 }
 
 // ErrNoKey is returned when PD_ENCRYPTION_KEY is missing or not 32 bytes.
@@ -41,6 +44,8 @@ func FromEnv() Config {
 		Workers:         4,
 		WhatsAppBaseURL: os.Getenv("PD_WHATSAPP_BASE_URL"),
 		SourceURL:       os.Getenv("PD_SOURCE_URL"),
+
+		AIToolsAllowPrivate: os.Getenv("PD_AI_TOOLS_ALLOW_PRIVATE") == "1",
 	}
 	if n, err := strconv.Atoi(os.Getenv("PD_WORKERS")); err == nil && n > 0 {
 		c.Workers = n

@@ -11,7 +11,7 @@
 	import type { Conversation, Status } from '#lib/types.js';
 	import Thread from '#lib/components/inbox/Thread.svelte';
 	import Composer from '#lib/components/inbox/Composer.svelte';
-	import ContactPanel from '#lib/components/inbox/ContactPanel.svelte';
+	import SidePanel from '#lib/components/inbox/SidePanel.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -153,13 +153,13 @@
 			<Composer conversation={conv} />
 		</div>
 		<aside class="hidden w-80 shrink-0 border-l xl:block">
-			<ContactPanel conversation={conv} />
+			<SidePanel conversation={conv} />
 		</aside>
 	</div>
 	<Sheet.Root bind:open={panelOpen}>
 		<Sheet.Content side="right" class="w-80 p-0">
-			<Sheet.Title class="sr-only">Contact details</Sheet.Title>
-			<ContactPanel conversation={conv} />
+			<Sheet.Title class="sr-only">Contact and AI</Sheet.Title>
+			<SidePanel conversation={conv} />
 		</Sheet.Content>
 	</Sheet.Root>
 {:else}

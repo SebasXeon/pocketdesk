@@ -392,7 +392,17 @@ func (s *Sender) handleSend(ctx context.Context, job *jobs.Job) error {
 	msg.Set("wa_message_id", wamid)
 	msg.Set("status", "sent")
 	msg.Set("error", "")
-	return s.App.Save(msg)
+	if err := s.App.Save(msg); err != nil {
+		// Meta has accepted the message, so a retry would send it twice. Keep it
+		// marked sent without the id (status updates then cannot match it), and
+		// never retry the job.
+		s.Log.Error("whatsapp message sent but its id could not be saved", "message", msg.Id, "wamid", wamid, "error", err)
+		msg.Set("wa_message_id", "")
+		if err := s.App.Save(msg); err != nil {
+			return jobs.Drop(fmt.Errorf("message %s was sent as %s but could not be saved: %w", msg.Id, wamid, err))
+		}
+	}
+	return nil
 }
 
 func (s *Sender) deliver(ctx context.Context, acc whatsapp.Account, to string, msg *core.Record, isTemplate bool) (string, error) {

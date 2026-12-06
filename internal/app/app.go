@@ -16,6 +16,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/hook"
 
+	"github.com/SebasXeon/pocketdesk/internal/agents"
 	"github.com/SebasXeon/pocketdesk/internal/api"
 	"github.com/SebasXeon/pocketdesk/internal/config"
 	"github.com/SebasXeon/pocketdesk/internal/crypto"
@@ -38,6 +39,7 @@ type Services struct {
 	WhatsApp *whatsapp.Client
 	Emit     events.Emitter
 	Sender   *outbound.Sender
+	Agents   *agents.Runner
 	API      *api.API
 }
 
@@ -122,7 +124,12 @@ func registerFeatures(svc *Services, e *core.ServeEvent) error {
 	out := outbound.New(svc.App, svc.Cipher, wa, svc.Queue, svc.Emit)
 	out.Register(svc.Queue)
 	svc.Sender = out
-	svc.API = &api.API{Cfg: svc.Cfg, Cipher: svc.Cipher, Sender: out, Client: wa, Emit: svc.Emit}
+	runner := agents.New(svc.App, svc.Cipher, out, svc.Queue, svc.Emit, svc.Cfg.AIToolsAllowPrivate)
+	runner.Register(svc.Queue)
+	svc.Agents = runner
+
+	svc.API = &api.API{Cfg: svc.Cfg, Cipher: svc.Cipher, Sender: out, Client: wa, Emit: svc.Emit,
+		Hooks: api.Hooks{RunAgent: runner.RunAgent, ApproveTool: runner.Approve}}
 	svc.API.Register(e.Router)
 	svc.App.Cron().MustAdd("pd_template_sync", "23 */6 * * *", func() {
 		inboxes, err := svc.App.FindAllRecords("inboxes", dbx.HashExp{"enabled": true})
