@@ -10,16 +10,19 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/hook"
 
+	"github.com/SebasXeon/pocketdesk/internal/api"
 	"github.com/SebasXeon/pocketdesk/internal/config"
+	"github.com/SebasXeon/pocketdesk/internal/crypto"
 	"github.com/SebasXeon/pocketdesk/internal/events"
 	"github.com/SebasXeon/pocketdesk/internal/ingest"
-	"github.com/SebasXeon/pocketdesk/internal/crypto"
 	"github.com/SebasXeon/pocketdesk/internal/jobs"
+	"github.com/SebasXeon/pocketdesk/internal/outbound"
 	"github.com/SebasXeon/pocketdesk/internal/webhook"
 	"github.com/SebasXeon/pocketdesk/internal/whatsapp"
 	"github.com/SebasXeon/pocketdesk/web"
@@ -34,6 +37,8 @@ type Services struct {
 
 	WhatsApp *whatsapp.Client
 	Emit     events.Emitter
+	Sender   *outbound.Sender
+	API      *api.API
 }
 
 // NewServices builds the services for app. It fails without a valid key.
@@ -113,6 +118,24 @@ func registerFeatures(svc *Services, e *core.ServeEvent) error {
 	in := ingest.New(svc.App, svc.Cipher, wa, svc.Emit)
 	svc.Queue.Register(ingest.JobKind, in.HandleJob)
 	(&webhook.Handler{Cipher: svc.Cipher, Queue: svc.Queue}).Register(e.Router)
+
+	out := outbound.New(svc.App, svc.Cipher, wa, svc.Queue, svc.Emit)
+	out.Register(svc.Queue)
+	svc.Sender = out
+	svc.API = &api.API{Cfg: svc.Cfg, Cipher: svc.Cipher, Sender: out, Client: wa, Emit: svc.Emit}
+	svc.API.Register(e.Router)
+	svc.App.Cron().MustAdd("pd_template_sync", "23 */6 * * *", func() {
+		inboxes, err := svc.App.FindAllRecords("inboxes", dbx.HashExp{"enabled": true})
+		if err != nil {
+			svc.App.Logger().Error("listing inboxes for template sync", "error", err)
+			return
+		}
+		for _, in := range inboxes {
+			if err := out.QueueTemplateSync(svc.App, in.Id); err != nil {
+				svc.App.Logger().Error("queueing template sync", "inbox", in.Id, "error", err)
+			}
+		}
+	})
 
 	// Automations consume events from M6 on; until then they are discarded.
 	svc.Queue.Register(events.JobKind, func(context.Context, *jobs.Job) error { return nil })
