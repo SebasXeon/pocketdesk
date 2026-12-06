@@ -33,6 +33,11 @@ func userCommand(pb *pocketbase.PocketBase) *cobra.Command {
 				}
 				password = strings.TrimSpace(line)
 			}
+			// Only "serve" applies migrations on its own; a fresh data dir
+			// would otherwise lack the role field.
+			if err := pb.RunAllMigrations(); err != nil {
+				return fmt.Errorf("applying migrations: %w", err)
+			}
 			r, err := CreateUser(pb, email, name, role, password)
 			if err != nil {
 				return err
@@ -61,6 +66,9 @@ func CreateUser(app core.App, email, name, role, password string) (*core.Record,
 	col, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
 		return nil, err
+	}
+	if col.Fields.GetByName("role") == nil {
+		return nil, errors.New("the users collection has no role field: apply the migrations first")
 	}
 	r := core.NewRecord(col)
 	r.SetEmail(email)
