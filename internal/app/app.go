@@ -18,6 +18,7 @@ import (
 
 	"github.com/SebasXeon/pocketdesk/internal/agents"
 	"github.com/SebasXeon/pocketdesk/internal/api"
+	"github.com/SebasXeon/pocketdesk/internal/automation"
 	"github.com/SebasXeon/pocketdesk/internal/config"
 	"github.com/SebasXeon/pocketdesk/internal/crypto"
 	"github.com/SebasXeon/pocketdesk/internal/events"
@@ -144,7 +145,12 @@ func registerFeatures(svc *Services, e *core.ServeEvent) error {
 		}
 	})
 
-	// Automations consume events from M6 on; until then they are discarded.
-	svc.Queue.Register(events.JobKind, func(context.Context, *jobs.Job) error { return nil })
+	engine := automation.New(svc.App, out, runner, svc.Queue, svc.Emit)
+	engine.Register(svc.Queue)
+	svc.App.Cron().MustAdd("pd_time_rules", "* * * * *", func() {
+		if err := engine.Tick(); err != nil {
+			svc.App.Logger().Error("checking time rules", "error", err)
+		}
+	})
 	return nil
 }

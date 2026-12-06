@@ -186,3 +186,149 @@ export interface Settings extends RecordModel {
 }
 
 export const SETTINGS_ID = 'pdsettings00001';
+
+/* Automations: mirror internal/automation. */
+
+export type Trigger =
+	| 'conversation.created'
+	| 'message.incoming'
+	| 'message.outgoing'
+	| 'conversation.status_changed'
+	| 'conversation.assigned'
+	| 'ai.handoff'
+	| 'time.no_reply'
+	| 'time.idle';
+
+export interface RuleCondition {
+	field: string;
+	op: string;
+	value: string;
+}
+export interface RuleGroup {
+	logic: 'all' | 'any';
+	rules: RuleCondition[];
+}
+export interface RuleConditions {
+	logic: 'all' | 'any';
+	groups: RuleGroup[];
+}
+export interface RuleAction {
+	type: string;
+	value: string;
+}
+
+export interface AutomationRule extends RecordModel {
+	name: string;
+	description: string;
+	enabled: boolean;
+	trigger: Trigger;
+	trigger_minutes: number;
+	conditions: RuleConditions | null;
+	actions: RuleAction[] | null;
+	mode: 'all' | 'first_match' | '';
+	position: number;
+}
+
+export interface AutomationRun extends RecordModel {
+	rule: string;
+	conversation: string;
+	event: string;
+	matched: boolean;
+	actions_result: { type: string; ok: boolean; detail?: string }[] | null;
+	error: string;
+	anchor: string;
+	expand?: { rule?: AutomationRule; conversation?: Conversation };
+}
+
+export const TRIGGERS: { value: Trigger; label: string; minutes?: boolean }[] = [
+	{ value: 'message.incoming', label: 'A customer sends a message' },
+	{ value: 'conversation.created', label: 'A conversation starts' },
+	{ value: 'message.outgoing', label: 'A reply is sent' },
+	{ value: 'conversation.status_changed', label: 'The status changes' },
+	{ value: 'conversation.assigned', label: 'The assignee changes' },
+	{ value: 'ai.handoff', label: 'The AI hands off to a human' },
+	{ value: 'time.no_reply', label: 'The customer has waited N minutes for a reply', minutes: true },
+	{ value: 'time.idle', label: 'Nobody has written for N minutes', minutes: true }
+];
+
+export type FieldKind = 'text' | 'bool' | 'number' | 'tags' | 'status' | 'user' | 'inbox' | 'kind';
+
+export const RULE_FIELDS: { value: string; label: string; kind: FieldKind }[] = [
+	{ value: 'message.text', label: 'Message text', kind: 'text' },
+	{ value: 'message.kind', label: 'Message type', kind: 'kind' },
+	{ value: 'contact.name', label: 'Contact name', kind: 'text' },
+	{ value: 'contact.phone', label: 'Contact phone', kind: 'text' },
+	{ value: 'contact.has_phone', label: 'Contact has a phone number', kind: 'bool' },
+	{ value: 'conversation.inbox', label: 'Inbox', kind: 'inbox' },
+	{ value: 'conversation.status', label: 'Status', kind: 'status' },
+	{ value: 'conversation.assignee', label: 'Assignee', kind: 'user' },
+	{ value: 'conversation.tags', label: 'Tags', kind: 'tags' },
+	{ value: 'conversation.ai_paused', label: 'AI paused', kind: 'bool' },
+	{ value: 'conversation.needs_human', label: 'Needs a human', kind: 'bool' },
+	{ value: 'conversation.is_first_message', label: "Customer's first message", kind: 'bool' },
+	{ value: 'conversation.minutes_since_last_inbound', label: 'Minutes since the customer wrote', kind: 'number' }
+];
+
+export const OPS_BY_KIND: Record<FieldKind, { value: string; label: string }[]> = {
+	text: [
+		{ value: 'contains', label: 'contains' },
+		{ value: 'not_contains', label: 'does not contain' },
+		{ value: 'equals', label: 'is' },
+		{ value: 'not_equals', label: 'is not' },
+		{ value: 'starts_with', label: 'starts with' },
+		{ value: 'in', label: 'is one of (comma-separated)' },
+		{ value: 'set', label: 'is set' },
+		{ value: 'not_set', label: 'is empty' }
+	],
+	bool: [
+		{ value: 'set', label: 'is yes' },
+		{ value: 'not_set', label: 'is no' }
+	],
+	number: [
+		{ value: 'gt', label: 'is more than' },
+		{ value: 'lt', label: 'is less than' },
+		{ value: 'equals', label: 'is' }
+	],
+	tags: [
+		{ value: 'contains', label: 'has tag' },
+		{ value: 'not_contains', label: 'does not have tag' },
+		{ value: 'in', label: 'has any of (comma-separated)' },
+		{ value: 'set', label: 'has any tag' },
+		{ value: 'not_set', label: 'has no tags' }
+	],
+	status: [
+		{ value: 'equals', label: 'is' },
+		{ value: 'not_equals', label: 'is not' }
+	],
+	user: [
+		{ value: 'equals', label: 'is' },
+		{ value: 'not_equals', label: 'is not' },
+		{ value: 'set', label: 'is assigned' },
+		{ value: 'not_set', label: 'is unassigned' }
+	],
+	inbox: [
+		{ value: 'equals', label: 'is' },
+		{ value: 'not_equals', label: 'is not' }
+	],
+	kind: [
+		{ value: 'equals', label: 'is' },
+		{ value: 'not_equals', label: 'is not' }
+	]
+};
+
+export const MESSAGE_KINDS = ['text', 'image', 'audio', 'video', 'document', 'sticker', 'location', 'contacts', 'interactive', 'button', 'template', 'unsupported'];
+
+export type ActionValueKind = 'none' | 'agent' | 'user' | 'status' | 'tags' | 'text';
+
+export const RULE_ACTIONS: { value: string; label: string; kind: ActionValueKind }[] = [
+	{ value: 'run_ai_agent', label: 'Run an AI agent', kind: 'agent' },
+	{ value: 'assign', label: 'Assign to', kind: 'user' },
+	{ value: 'set_status', label: 'Set status', kind: 'status' },
+	{ value: 'add_tags', label: 'Add tags', kind: 'tags' },
+	{ value: 'remove_tags', label: 'Remove tags', kind: 'tags' },
+	{ value: 'send_reply', label: 'Send a WhatsApp reply', kind: 'text' },
+	{ value: 'add_note', label: 'Add a private note', kind: 'text' },
+	{ value: 'handoff', label: 'Hand off to a human (pause AI, flag)', kind: 'none' },
+	{ value: 'pause_ai', label: 'Pause the AI', kind: 'none' },
+	{ value: 'resume_ai', label: 'Resume the AI', kind: 'none' }
+];

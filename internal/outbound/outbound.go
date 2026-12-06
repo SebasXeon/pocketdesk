@@ -87,6 +87,7 @@ type Author struct {
 	Type  string // user, ai or system
 	User  string // users id when Type is user
 	AI    string // ai_agents id when Type is ai
+	Rule  string // automation_rules id when an automation wrote it
 	Depth int    // automation/AI depth of the triggering event
 }
 
@@ -106,7 +107,7 @@ func (a Author) actor() (string, string) {
 	case "ai":
 		return events.ActorAI, a.AI
 	}
-	return events.ActorAutomation, ""
+	return events.ActorAutomation, a.Rule
 }
 
 // Send stores a reply in the conversation. An outgoing reply is queued for
