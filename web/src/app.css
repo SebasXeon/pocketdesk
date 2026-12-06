@@ -1,0 +1,138 @@
+/* Theme tokens adapted from LibreDesk (https://github.com/abhinavxd/libredesk), AGPL-3.0. */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+	--radius: 0.5rem;
+	--background: hsl(0 0% 99.2%);
+	--foreground: hsl(0 0% 1%);
+	--foreground-lighter: hsl(0 0% 41%);
+	--card: hsl(0 0% 100%);
+	--card-foreground: hsl(0 0% 1%);
+	--popover: hsl(0 0% 100%);
+	--popover-foreground: hsl(0 0% 1%);
+	--primary: hsl(152 39% 30%);
+	--primary-foreground: hsl(0 0% 100%);
+	--secondary: hsl(0 0% 96%);
+	--secondary-foreground: hsl(0 0% 1%);
+	--muted: hsl(0 0% 96%);
+	--muted-foreground: hsl(0 0% 27%);
+	--accent: hsl(0 0% 95%);
+	--accent-foreground: hsl(0 0% 1%);
+	--destructive: hsl(2 47% 46%);
+	--destructive-foreground: hsl(9 100% 99%);
+	--success: hsl(142 72% 37%);
+	--success-foreground: hsl(0 0% 98%);
+	--warning: hsl(39 85% 43%);
+	--warning-foreground: hsl(24 45% 2%);
+	--link: hsl(210 100% 40%);
+	--border: hsl(0 0% 91%);
+	--input: hsl(0 0% 85%);
+	--ring: hsl(151 41% 45%);
+	--private: hsl(35 90% 94%);
+	--canvas: hsl(0 0% 94%);
+	--sidebar: hsl(0 0% 99.2%);
+	--sidebar-foreground: hsl(0 0% 1%);
+	--sidebar-primary: hsl(152 39% 30%);
+	--sidebar-primary-foreground: hsl(0 0% 100%);
+	--sidebar-accent: hsl(0 0% 95%);
+	--sidebar-accent-foreground: hsl(0 0% 1%);
+	--sidebar-border: hsl(0 0% 91%);
+	--sidebar-ring: hsl(151 41% 45%);
+}
+
+.dark {
+	--background: hsl(120 2.6% 7.6%);
+	--foreground: hsl(150 6% 93%);
+	--foreground-lighter: hsl(150 1% 60%);
+	--card: hsl(120 2% 10%);
+	--card-foreground: hsl(150 6% 93%);
+	--popover: hsl(120 2% 12%);
+	--popover-foreground: hsl(150 6% 93%);
+	--primary: hsl(152 58% 54%);
+	--primary-foreground: hsl(120 2.6% 7.6%);
+	--secondary: hsl(150 3% 12%);
+	--secondary-foreground: hsl(150 6% 93%);
+	--muted: hsl(150 3% 13%);
+	--muted-foreground: hsl(120 1% 74%);
+	--accent: hsl(150 3% 15%);
+	--accent-foreground: hsl(150 6% 93%);
+	--destructive: hsl(4 92% 74%);
+	--destructive-foreground: hsl(12 38% 3%);
+	--success: hsl(142 55% 55%);
+	--success-foreground: hsl(142 40% 10%);
+	--warning: hsl(36 87% 62%);
+	--warning-foreground: hsl(24 45% 2%);
+	--link: hsl(210 90% 66%);
+	--border: hsl(150 2% 16%);
+	--input: hsl(150 2% 19%);
+	--ring: hsl(152 45% 33%);
+	--private: hsl(30 35% 18%);
+	--canvas: hsl(120 3% 4%);
+	--sidebar: hsl(120 2.6% 7.6%);
+	--sidebar-foreground: hsl(150 6% 93%);
+	--sidebar-primary: hsl(152 58% 54%);
+	--sidebar-primary-foreground: hsl(120 2.6% 7.6%);
+	--sidebar-accent: hsl(150 3% 15%);
+	--sidebar-accent-foreground: hsl(150 6% 93%);
+	--sidebar-border: hsl(150 2% 16%);
+	--sidebar-ring: hsl(152 45% 33%);
+}
+
+@theme inline {
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-foreground-lighter: var(--foreground-lighter);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-link: var(--link);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-private: var(--private);
+	--color-canvas: var(--canvas);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	html,
+	body {
+		@apply bg-background text-foreground font-sans antialiased;
+		height: 100%;
+		overscroll-behavior: none;
+	}
+}

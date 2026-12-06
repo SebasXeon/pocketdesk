@@ -1,0 +1,22 @@
+# Runtime data and secrets
+pb_data/
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# Build output
+/pocketdesk
+/pocketdesk.exe
+/dist/
+web/build/
+web/.svelte-kit/
+web/node_modules/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
