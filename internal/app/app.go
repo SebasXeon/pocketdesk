@@ -5,18 +5,66 @@
 package app
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/hook"
 
+	"github.com/SebasXeon/pocketdesk/internal/config"
+	"github.com/SebasXeon/pocketdesk/internal/crypto"
+	"github.com/SebasXeon/pocketdesk/internal/jobs"
 	"github.com/SebasXeon/pocketdesk/web"
 )
 
+// Services are the shared pieces handed to every PocketDesk package.
+type Services struct {
+	App    core.App
+	Cfg    config.Config
+	Cipher *crypto.Cipher
+	Queue  *jobs.Queue
+}
+
+// NewServices builds the services for app. It fails without a valid key.
+func NewServices(app core.App, cfg config.Config) (*Services, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	c, err := crypto.New(cfg.EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
+	return &Services{App: app, Cfg: cfg, Cipher: c, Queue: jobs.New(app, cfg.Workers)}, nil
+}
+
 // Register adds PocketDesk's commands, routes and hooks to pb.
 func Register(pb *pocketbase.PocketBase) error {
+	cfg := config.FromEnv()
+	pb.RootCmd.AddCommand(userCommand(pb))
+
+	var svc *Services
+	pb.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		var err error
+		if svc, err = NewServices(e.App, cfg); err != nil {
+			return err
+		}
+		if err := Setup(svc, e); err != nil {
+			return err
+		}
+		svc.Queue.Start(context.Background())
+		return e.Next()
+	})
+	pb.OnTerminate().BindFunc(func(e *core.TerminateEvent) error {
+		if svc != nil {
+			svc.Queue.Stop()
+		}
+		return e.Next()
+	})
+
 	pb.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
 			if ui, ok := web.FS(); ok && !e.Router.HasRoute(http.MethodGet, "/{path...}") {
@@ -26,5 +74,27 @@ func Register(pb *pocketbase.PocketBase) error {
 		},
 		Priority: 999, // last, so API and webhook routes win
 	})
+	return nil
+}
+
+// Setup registers job handlers, hooks, routes and cron jobs on a serving app.
+func Setup(svc *Services, e *core.ServeEvent) error {
+	app := svc.App
+	app.Cron().MustAdd("pd_jobs_cleanup", "17 3 * * *", func() {
+		if err := jobs.Cleanup(app, 7*24*time.Hour); err != nil {
+			app.Logger().Error("cleaning up jobs", "error", err)
+		}
+	})
+	e.Router.GET("/api/pd/health", func(re *core.RequestEvent) error {
+		return re.JSON(http.StatusOK, map[string]string{"status": "ok"})
+	})
+	if err := registerFeatures(svc, e); err != nil {
+		return fmt.Errorf("setting up features: %w", err)
+	}
+	return nil
+}
+
+// registerFeatures is extended milestone by milestone.
+func registerFeatures(svc *Services, e *core.ServeEvent) error {
 	return nil
 }
