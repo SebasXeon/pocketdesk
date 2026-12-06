@@ -1,0 +1,9 @@
+.git
+pb_data
+.env
+.env.*
+pocketdesk
+pocketdesk.exe
+web/node_modules
+web/build
+web/.svelte-kit
