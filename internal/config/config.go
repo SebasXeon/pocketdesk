@@ -31,6 +31,11 @@ type Config struct {
 	// AIToolsAllowPrivate (PD_AI_TOOLS_ALLOW_PRIVATE=1) lets admin-defined
 	// HTTP tools call private and local addresses. For development only.
 	AIToolsAllowPrivate bool
+	// TrustedProxyHeaders (PD_TRUSTED_PROXY_HEADERS) lists the headers a
+	// reverse proxy sets with the client IP, such as X-Forwarded-For, for
+	// rate limits and logs. Nil leaves PocketBase's stored setting alone;
+	// "none" clears it. Set it only behind a proxy that overwrites them.
+	TrustedProxyHeaders []string
 }
 
 // ErrNoKey is returned when PD_ENCRYPTION_KEY is missing or not 32 bytes.
@@ -46,6 +51,14 @@ func FromEnv() Config {
 		SourceURL:       os.Getenv("PD_SOURCE_URL"),
 
 		AIToolsAllowPrivate: os.Getenv("PD_AI_TOOLS_ALLOW_PRIVATE") == "1",
+	}
+	if v, ok := os.LookupEnv("PD_TRUSTED_PROXY_HEADERS"); ok {
+		c.TrustedProxyHeaders = []string{}
+		for _, h := range strings.Split(v, ",") {
+			if h = strings.TrimSpace(h); h != "" && !strings.EqualFold(h, "none") {
+				c.TrustedProxyHeaders = append(c.TrustedProxyHeaders, h)
+			}
+		}
 	}
 	if n, err := strconv.Atoi(os.Getenv("PD_WORKERS")); err == nil && n > 0 {
 		c.Workers = n

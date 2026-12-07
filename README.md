@@ -1,5 +1,7 @@
 # PocketDesk
 
+[![CI](https://github.com/SebasXeon/pocketdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/SebasXeon/pocketdesk/actions/workflows/ci.yml)
+
 A small help desk for WhatsApp, with AI agents and automations.
 
 - **WhatsApp:** Meta Cloud API webhooks in, replies out, contacts, conversations and an agent inbox. Contacts can be identified by phone number or by a business-scoped user ID (BSUID).
@@ -37,6 +39,7 @@ There is no public sign-up. Admins add agents and admins in **Settings → Users
 |---|---|---|
 | `PD_ENCRYPTION_KEY` | yes | 32-byte key (64 hex chars, base64 or raw) that encrypts WhatsApp tokens, AI keys and tool headers. The app refuses to start without it. |
 | `PD_PUBLIC_URL` | for WhatsApp | The public base URL, used for the webhook callback URL shown in inbox settings. |
+| `PD_TRUSTED_PROXY_HEADERS` | behind a proxy | Header with the client IP set by your reverse proxy, such as `X-Forwarded-For`. Rate limits and logs use it. `none` clears it. |
 | `PD_WORKERS` | no | Background job workers (default 4). |
 | `PD_SOURCE_URL` | no | Link to this instance's source code, shown in the footer (AGPL). Defaults to the upstream repository; set it if you run a modified version. |
 | `PD_WHATSAPP_BASE_URL` | no | Replaces `https://graph.facebook.com`. For tests and local fakes only. |
@@ -90,14 +93,18 @@ go run ./scripts/simulate-webhook ... -scenario demo     # BSUID only, then phon
 
 Replies need somewhere to go: point `PD_WHATSAPP_BASE_URL` at a fake Graph API, or they fail with Meta's error. Use fake numbers such as `1555000xxxx` only.
 
-## Docker
+## Deploy
+
+CI publishes an image to `ghcr.io/sebasxeon/pocketdesk` on every push to `main`. [docs/deploy.md](docs/deploy.md) explains how to run it on Dokploy (or any Docker host): environment, data volume, domain and HTTPS, first sign-in, backups and updates.
 
 ```sh
-docker build -t pocketdesk .
-docker run -p 8090:8090 -v pocketdesk-data:/pb_data \
-  -e PD_ENCRYPTION_KEY=... -e PD_PUBLIC_URL=https://desk.example.com pocketdesk
+docker run -d -p 8090:8090 -v pocketdesk-data:/pb_data \
+  -e PD_ENCRYPTION_KEY=<your key> -e PD_PUBLIC_URL=https://desk.example.com \
+  ghcr.io/sebasxeon/pocketdesk:latest
 docker exec -it <container> pocketdesk user add --dir /pb_data --email you@example.com --role admin
 ```
+
+Generate the key once with `openssl rand -hex 32` and keep it: stored secrets need it. `docker-compose.yml` and `.env.example` set up the same thing with Compose.
 
 ## Development
 

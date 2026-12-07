@@ -67,6 +67,9 @@ func Register(pb *pocketbase.PocketBase) error {
 		if svc, err = NewServices(e.App, cfg); err != nil {
 			return err
 		}
+		if err := applyServerSettings(e.App, cfg); err != nil {
+			return fmt.Errorf("applying server settings: %w", err)
+		}
 		if err := Setup(svc, e); err != nil {
 			return err
 		}

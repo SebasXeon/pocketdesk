@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# PocketDesk with Docker Compose, for Dokploy ("Docker Compose" service) or
+# any Docker host. Put the variables in Dokploy's Environment tab or a .env
+# file next to this one; see .env.example and docs/deploy.md.
+#
+# Dokploy routes your domain to port 8090 through its Traefik proxy: add the
+# domain in the service's Domains tab (container port 8090, HTTPS on).
+
+services:
+  pocketdesk:
+    image: ghcr.io/sebasxeon/pocketdesk:${PD_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PD_ENCRYPTION_KEY: ${PD_ENCRYPTION_KEY:?set PD_ENCRYPTION_KEY (openssl rand -hex 32)}
+      PD_PUBLIC_URL: ${PD_PUBLIC_URL:?set PD_PUBLIC_URL, such as https://desk.example.com}
+      PD_TRUSTED_PROXY_HEADERS: ${PD_TRUSTED_PROXY_HEADERS:-X-Forwarded-For}
+      PD_WORKERS: ${PD_WORKERS:-4}
+      PD_SOURCE_URL: ${PD_SOURCE_URL:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pocketdesk-data:/pb_data
+    expose:
+      - "8090"
+    # Lets in-flight jobs and requests finish on redeploy.
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  pocketdesk-data:
