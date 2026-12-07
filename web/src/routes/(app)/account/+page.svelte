@@ -8,6 +8,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { notifyPrefs, saveNotifyPrefs, chime, desktopSupported } from '#lib/notify.svelte.js';
 
 	let profile = $state({ name: auth.user?.name ?? '', available: auth.user?.available ?? true });
 	let pw = $state({ oldPassword: '', password: '' });
@@ -22,6 +23,20 @@
 		} catch (err) {
 			toast.error(errorMessage(err));
 		}
+	}
+
+	let permission = $state(desktopSupported() ? Notification.permission : 'denied');
+
+	async function setDesktop(on: boolean) {
+		if (on && permission !== 'granted') {
+			permission = await Notification.requestPermission();
+			if (permission !== 'granted') {
+				toast.error('The browser blocked notifications. Allow them in the site settings.');
+				on = false;
+			}
+		}
+		notifyPrefs.desktop = on;
+		saveNotifyPrefs();
 	}
 
 	async function changePassword(e: SubmitEvent) {
@@ -51,6 +66,27 @@
 				<div class="flex items-center gap-2"><Switch id="av" bind:checked={profile.available} /><Label for="av">Available for new conversations</Label></div>
 				<Button type="submit" class="justify-self-start">Save</Button>
 			</form>
+		</Card.Content>
+	</Card.Root>
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>Notifications</Card.Title>
+			<Card.Description>For new customer messages in your and unassigned conversations, assignments to you and AI handoffs. Saved in this browser.</Card.Description>
+		</Card.Header>
+		<Card.Content class="grid gap-3">
+			<div class="flex items-center gap-2">
+				<Switch id="ns" bind:checked={notifyPrefs.sound} onCheckedChange={saveNotifyPrefs} />
+				<Label for="ns">Play a sound</Label>
+				<Button variant="link" size="sm" onclick={chime}>Test</Button>
+			</div>
+			<div class="flex items-center gap-2">
+				<Switch id="nd" checked={notifyPrefs.desktop && permission === 'granted'} disabled={!desktopSupported()} onCheckedChange={setDesktop} />
+				<Label for="nd">Show browser notifications when PocketDesk is in the background</Label>
+			</div>
+			<div class="flex items-center gap-2">
+				<Switch id="nu" bind:checked={notifyPrefs.unassigned} onCheckedChange={saveNotifyPrefs} />
+				<Label for="nu">Include unassigned conversations</Label>
+			</div>
 		</Card.Content>
 	</Card.Root>
 	<Card.Root>

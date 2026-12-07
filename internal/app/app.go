@@ -140,7 +140,7 @@ func registerFeatures(svc *Services, e *core.ServeEvent) error {
 	runner.Knowledge = kb
 
 	svc.API = &api.API{Cfg: svc.Cfg, Cipher: svc.Cipher, Sender: out, Client: wa, Emit: svc.Emit,
-		Hooks: api.Hooks{RunAgent: runner.RunAgent, ApproveTool: runner.Approve}}
+		Hooks: api.Hooks{RunAgent: runner.RunAgent, ApproveTool: runner.Approve, Copilot: runner.Copilot}}
 	svc.API.Register(e.Router)
 	svc.App.Cron().MustAdd("pd_template_sync", "23 */6 * * *", func() {
 		inboxes, err := svc.App.FindAllRecords("inboxes", dbx.HashExp{"enabled": true})

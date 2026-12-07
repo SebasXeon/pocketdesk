@@ -154,12 +154,19 @@
 								<a href={fileURL(m, name)} target="_blank" rel="noopener">
 									<img src={fileURL(m, name)} alt="Attachment" class="mb-1 max-h-64 rounded" loading="lazy" />
 								</a>
+							{:else if m.kind === 'audio' && token}
+								<audio controls preload="none" src={fileURL(m, name)} class="mb-1 h-9 max-w-full"></audio>
 							{:else if token}
 								<a class="text-link mb-1 flex items-center gap-1 underline" href={fileURL(m, name)} target="_blank" rel="noopener">
 									<Paperclip class="size-3.5" />{name}
 								</a>
 							{/if}
 						{/each}
+						{#if m.transcript}
+							<p class="text-muted-foreground mb-1 border-l-2 pl-2 text-xs break-words whitespace-pre-wrap italic" title="Voice note transcript">“{m.transcript}”</p>
+						{:else if m.kind === 'audio' && m.meta?.transcript_error}
+							<p class="text-muted-foreground mb-1 text-[11px]" title={String(m.meta.transcript_error)}>Could not transcribe</p>
+						{/if}
 						{#if m.body}
 							<p class="break-words whitespace-pre-wrap">{m.body}</p>
 						{:else if !m.attachments?.length}

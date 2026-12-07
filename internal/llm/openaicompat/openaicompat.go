@@ -8,6 +8,7 @@ package openaicompat
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -38,6 +39,28 @@ type message struct {
 	Content    *string    `json:"content"`
 	ToolCalls  []toolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+	// Parts replace Content in a user turn with images.
+	Parts []part `json:"-"`
+}
+
+// part is one piece of multi-part user content.
+type part struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	ImageURL *struct {
+		URL string `json:"url"`
+	} `json:"image_url,omitempty"`
+}
+
+func (m message) MarshalJSON() ([]byte, error) {
+	type plain message
+	if len(m.Parts) == 0 {
+		return json.Marshal(plain(m))
+	}
+	return json.Marshal(struct {
+		Role    string `json:"role"`
+		Content []part `json:"content"`
+	}{m.Role, m.Parts})
 }
 
 type toolCall struct {
@@ -190,8 +213,16 @@ func toMessages(m llm.Message) []message {
 	// A user turn: tool results become "tool" messages, text a user message.
 	var out []message
 	var text []string
+	var images []part
 	for _, b := range m.Blocks {
 		switch b.Type {
+		case llm.Image:
+			if len(b.Data) > 0 {
+				p := part{Type: "image_url", ImageURL: &struct {
+					URL string `json:"url"`
+				}{"data:" + b.MediaType + ";base64," + base64.StdEncoding.EncodeToString(b.Data)}}
+				images = append(images, p)
+			}
 		case llm.ToolResult:
 			content := b.Text
 			if b.IsError {
@@ -202,7 +233,11 @@ func toMessages(m llm.Message) []message {
 			text = append(text, b.Text)
 		}
 	}
-	if len(text) > 0 {
+	switch {
+	case len(images) > 0:
+		parts := []part{{Type: "text", Text: strings.Join(text, "\n")}}
+		out = append(out, message{Role: "user", Parts: append(parts, images...)})
+	case len(text) > 0:
 		out = append(out, message{Role: "user", Content: str(strings.Join(text, "\n"))})
 	}
 	return out

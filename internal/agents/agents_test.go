@@ -588,3 +588,58 @@ func TestKnowledgeAutoAndOff(t *testing.T) {
 		t.Error("an agent without knowledge should not get the knowledge prompt")
 	}
 }
+
+func TestCopilot(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, endTurn("  Yes, we ship to Spain in 3 days!  "), endTurn("Hola"), endTurn("- Jane asks about shipping\nNext step: reply"))
+	kb := &fakeKB{}
+	f.r.Knowledge = kb
+
+	// No copilot model and no default agent.
+	if _, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: CopilotSuggest}); !errors.Is(err, ErrCopilotModel) {
+		t.Fatalf("want ErrCopilotModel, got %v", err)
+	}
+	settings, _ := f.app.FindRecordById("pd_settings", SettingsID)
+	settings.Set("default_ai_agent", f.agent.Id)
+	if err := f.app.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: CopilotSuggest})
+	if err != nil || out != "Yes, we ship to Spain in 3 days!" {
+		t.Fatalf("suggest %q %v", out, err)
+	}
+	req := f.model.reqs[0]
+	text := req.Messages[0].Blocks[0].Text
+	if req.Model != "claude-opus-5-5" || len(req.Tools) != 0 || !strings.Contains(req.System, "We sell coffee beans.") {
+		t.Errorf("request model %q tools %d system %q", req.Model, len(req.Tools), req.System)
+	}
+	if !strings.Contains(text, "Do you ship to Spain?") || !strings.Contains(text, "<knowledge>") || kb.agents[0] != "" {
+		t.Errorf("suggest prompt:\n%s", text)
+	}
+
+	if _, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: CopilotTranslate}); !errors.Is(err, ErrCopilotText) {
+		t.Errorf("translate without text: %v", err)
+	}
+	if _, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: CopilotTranslate, Text: "Hello", Option: "Spanish"}); err != nil {
+		t.Fatal(err)
+	}
+	if text := f.model.reqs[1].Messages[0].Blocks[0].Text; !strings.Contains(text, "into Spanish") || !strings.Contains(text, "<draft>\nHello\n</draft>") {
+		t.Errorf("translate prompt:\n%s", text)
+	}
+	if _, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: CopilotSummarize}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: "dance"}); !errors.Is(err, ErrCopilotAction) {
+		t.Errorf("unknown action: %v", err)
+	}
+	// The copilot follows the AI kill switch.
+	settings.Set("ai_enabled", false)
+	f.app.Save(settings)
+	if _, err := f.r.Copilot(ctx, f.app, f.conv.Id, CopilotRequest{Action: CopilotSummarize}); !errors.Is(err, ErrAIDisabled) {
+		t.Errorf("kill switch: %v", err)
+	}
+	if got := f.messages(t, "out"); len(got) != 0 {
+		t.Errorf("the copilot must not send anything, sent %d", len(got))
+	}
+}

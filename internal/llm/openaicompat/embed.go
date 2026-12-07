@@ -76,24 +76,7 @@ func (p *Provider) embed(ctx context.Context, model string, dims int, inputs []s
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		var e struct {
-			Error any `json:"error"`
-		}
-		msg := strings.TrimSpace(string(raw))
-		if json.Unmarshal(raw, &e) == nil && e.Error != nil {
-			switch v := e.Error.(type) {
-			case string:
-				msg = v
-			case map[string]any:
-				if m, ok := v["message"].(string); ok {
-					msg = m
-				}
-			}
-		}
-		if len(msg) > 300 {
-			msg = msg[:300]
-		}
-		return nil, &APIError{Status: resp.StatusCode, Message: msg}
+		return nil, apiError(resp.StatusCode, raw)
 	}
 	var r embedResponse
 	if err := json.Unmarshal(raw, &r); err != nil {
@@ -115,4 +98,26 @@ func (p *Provider) embed(ctx context.Context, model string, dims int, inputs []s
 		}
 	}
 	return vecs, nil
+}
+
+// apiError reads an error answer in OpenAI's shape, or keeps the raw text.
+func apiError(status int, raw []byte) *APIError {
+	var e struct {
+		Error any `json:"error"`
+	}
+	msg := strings.TrimSpace(string(raw))
+	if json.Unmarshal(raw, &e) == nil && e.Error != nil {
+		switch v := e.Error.(type) {
+		case string:
+			msg = v
+		case map[string]any:
+			if m, ok := v["message"].(string); ok {
+				msg = m
+			}
+		}
+	}
+	if len(msg) > 300 {
+		msg = msg[:300]
+	}
+	return &APIError{Status: status, Message: msg}
 }

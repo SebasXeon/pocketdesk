@@ -52,7 +52,7 @@
 				name: f.name, enabled: f.enabled, provider: f.provider, model: f.model.trim(), effort: f.effort,
 				instructions: f.instructions, guardrails: f.guardrails, builtin_tools: f.builtin_tools, tools: f.tools,
 				mode: f.mode, max_steps: f.max_steps, max_replies_per_run: f.max_replies_per_run, max_ai_turns: f.max_ai_turns,
-				handoff_assignee: f.handoff_assignee, knowledge: f.knowledge || 'tool'
+				handoff_assignee: f.handoff_assignee, knowledge: f.knowledge || 'tool', see_images: f.see_images
 			});
 			toast.success('Agent saved');
 		} catch (err) {
@@ -147,6 +147,25 @@
 					</label>
 				{/each}
 				<p class="text-muted-foreground text-xs">Write what it should know under <a class="underline" href="/ai/knowledge">AI → Knowledge</a>. Items can be limited to some agents.</p>
+			</Card.Content>
+		</Card.Root>
+
+		<Card.Root>
+			<Card.Header><Card.Title>Photos and voice notes</Card.Title></Card.Header>
+			<Card.Content class="grid gap-2">
+				<label class="flex items-start gap-2 text-sm">
+					<input type="checkbox" class="mt-1" bind:checked={form.see_images} />
+					<span>
+						<span class="font-medium">See the customer's photos</span>
+						<span class="text-muted-foreground block text-xs">
+							Sends the customer's latest 3 photos to the model with the conversation. The model must accept images (Claude does; for
+							OpenAI-compatible providers, pick a vision model).
+						</span>
+					</span>
+				</label>
+				<p class="text-muted-foreground text-xs">
+					Voice notes are read from their transcript once transcription is set up in <a class="underline" href="/settings/general">Settings → General</a>.
+				</p>
 			</Card.Content>
 		</Card.Root>
 

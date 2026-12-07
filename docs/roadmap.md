@@ -98,7 +98,12 @@ Instagram DMs and Messenger use the same Meta Graph webhook and send API as What
    - hybrid search (vectors + FTS5);
    - the `search_knowledge_base` tool with optional auto-retrieve;
    - the search preview and chunks in the run log.
-2. **Then Phase 2 (agent essentials):** canned responses, AI copilot, voice transcription and images, notifications.
+2. **Phase 2 (agent essentials)** (done 2026-12-07):
+   - saved replies with `/`, variables and follow-up tags and status;
+   - the AI copilot (suggest with the knowledge base, rewrite, translate, summarize);
+   - voice note transcription through an OpenAI-compatible `/audio/transcriptions` API, and photos for agents with `see_images`;
+   - sound, tab-title and browser notifications.
+   Web push for phones, search, snooze, mentions and contact data remain in Phase 2 for later.
 3. **Later, as needed:** the other knowledge sources (files, web pages, FAQ mining and knowledge gaps), and then Phases 3–5.
 
 Each item ships like v1 milestones: migration, Go tests, UI, svelte-check, then a commit, with CI and the Docker smoke test on push.

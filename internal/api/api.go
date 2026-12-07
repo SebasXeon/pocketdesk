@@ -17,6 +17,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/router"
 
+	"github.com/SebasXeon/pocketdesk/internal/agents"
 	"github.com/SebasXeon/pocketdesk/internal/config"
 	"github.com/SebasXeon/pocketdesk/internal/crypto"
 	"github.com/SebasXeon/pocketdesk/internal/events"
@@ -34,6 +35,8 @@ type Hooks struct {
 	RunAgent func(app core.App, agentID, convID, userID string) error
 	// ApproveTool resumes a run waiting for approval of a tool call.
 	ApproveTool func(app core.App, runID, stepID string, approve bool, userID string) error
+	// Copilot drafts, rewrites, translates or summarizes for a human agent.
+	Copilot func(ctx context.Context, app core.App, convID string, req agents.CopilotRequest) (string, error)
 }
 
 // API serves /api/pd.
@@ -62,6 +65,7 @@ func (a *API) Register(r *router.Router[*core.RequestEvent]) {
 	auth.POST("/conversations/{id}/tags", a.setTags)
 	auth.POST("/conversations/{id}/ai", a.setAI)
 	auth.POST("/conversations/{id}/run-agent", a.runAgent)
+	auth.POST("/conversations/{id}/copilot", a.copilot)
 	auth.POST("/ai/runs/{id}/steps/{step}/approve", a.approve(true))
 	auth.POST("/ai/runs/{id}/steps/{step}/decline", a.approve(false))
 
@@ -302,6 +306,30 @@ func (a *API) runAgent(re *core.RequestEvent) error {
 		return re.BadRequestError(err.Error(), nil)
 	}
 	return re.NoContent(http.StatusAccepted)
+}
+
+func (a *API) copilot(re *core.RequestEvent) error {
+	conv, err := a.conversation(re)
+	if err != nil {
+		return err
+	}
+	var in agents.CopilotRequest
+	if err := re.BindBody(&in); err != nil {
+		return re.BadRequestError("Invalid request.", nil)
+	}
+	if a.Hooks.Copilot == nil {
+		return re.BadRequestError("The AI copilot is not available.", nil)
+	}
+	text, err := a.Hooks.Copilot(re.Request.Context(), re.App, conv.Id, in)
+	switch {
+	case errors.Is(err, agents.ErrAIDisabled), errors.Is(err, agents.ErrCopilotModel),
+		errors.Is(err, agents.ErrCopilotAction), errors.Is(err, agents.ErrCopilotText):
+		return re.BadRequestError(err.Error(), nil)
+	case err != nil:
+		re.App.Logger().Warn("copilot failed", "conversation", conv.Id, "action", in.Action, "error", err)
+		return re.Error(http.StatusBadGateway, "The AI copilot failed: "+err.Error(), nil)
+	}
+	return re.JSON(http.StatusOK, map[string]string{"text": text})
 }
 
 func (a *API) approve(ok bool) func(*core.RequestEvent) error {

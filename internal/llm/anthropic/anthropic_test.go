@@ -174,3 +174,19 @@ func TestAPIError(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestImageBlock(t *testing.T) {
+	srv, got := server(t, doneReply)
+	p := New(Options{APIKey: "test-key", BaseURL: srv.URL})
+	_, err := p.Complete(context.Background(), llm.Request{Model: "claude-opus-5-5", System: "s", Messages: []llm.Message{{Role: llm.User, Blocks: []llm.Block{
+		{Type: llm.Text, Text: "Look"}, {Type: llm.Image, MediaType: "image/png", Ref: "x", Data: []byte("png")},
+		{Type: llm.Image, MediaType: "image/png", Ref: "not loaded"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal((*got)[0].body["messages"])
+	want := `[{"content":[{"text":"Look","type":"text"},{"source":{"data":"cG5n","media_type":"image/png","type":"base64"},"type":"image"}],"role":"user"}]`
+	if string(raw) != want {
+		t.Errorf("messages\n got %s\nwant %s", raw, want)
+	}
+}

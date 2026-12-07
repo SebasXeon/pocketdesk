@@ -97,7 +97,11 @@ func New(app core.App, c *crypto.Cipher, sender *outbound.Sender, q *jobs.Queue,
 }
 
 // Register adds the run job handler.
-func (r *Runner) Register(q *jobs.Queue) { q.Register(JobKind, r.handleJob) }
+func (r *Runner) Register(q *jobs.Queue) {
+	q.Register(JobKind, r.handleJob)
+	q.Register(JobTranscribe, r.handleTranscribe)
+	r.bindMedia()
+}
 
 func (r *Runner) defaultProvider(rec *core.Record) (llm.Provider, error) {
 	key, err := secrets.Get(r.Cipher, rec, "api_key")
@@ -304,14 +308,14 @@ func (r *Runner) execute(ctx context.Context, run *core.Record) error {
 		if turns, max := r.aiTurns(conv), limit(agent.GetInt("max_ai_turns"), defaultMaxAITurns); turns >= max {
 			return r.handoffAndFinish(rc, fmt.Sprintf("The AI reached its limit of %d replies without a human.", max), "")
 		}
-		input, err := r.contextMessage(conv, manual)
+		input, images, err := r.contextMessage(ctx, agent, conv, manual)
 		if err != nil {
 			return err
 		}
 		if _, ok := tools[KnowledgeToolName]; ok && knowledgeMode(agent) == KnowledgeModeAuto {
 			input += r.autoRetrieve(ctx, rc)
 		}
-		st.Messages = []llm.Message{{Role: llm.User, Blocks: []llm.Block{{Type: llm.Text, Text: input}}}}
+		st.Messages = []llm.Message{{Role: llm.User, Blocks: append([]llm.Block{{Type: llm.Text, Text: input}}, images...)}}
 	}
 	system, err := r.systemPrompt(agent, tools)
 	if err != nil {
@@ -354,7 +358,7 @@ func (r *Runner) execute(ctx context.Context, run *core.Record) error {
 
 		started := r.Now()
 		resp, err := provider.Complete(ctx, llm.Request{
-			Model: agent.GetString("model"), System: system, Messages: st.Messages, Tools: defs,
+			Model: agent.GetString("model"), System: system, Messages: r.loadImages(st.Messages), Tools: defs,
 			MaxTokens: defaultMaxTokens, Effort: agent.GetString("effort"),
 		})
 		st.Calls++
@@ -652,16 +656,20 @@ func (r *Runner) systemPrompt(agent *core.Record, tools map[string]Tool) (string
 
 // contextMessage is the first user turn: contact facts, the window state
 // and the latest messages.
-func (r *Runner) contextMessage(conv *core.Record, manual bool) (string, error) {
+// Voice notes are transcribed first; an agent with see_images also gets the
+// customer's latest photos, returned as image blocks.
+func (r *Runner) contextMessage(ctx context.Context, agent, conv *core.Record, manual bool) (string, []llm.Block, error) {
 	contact, err := r.App.FindRecordById("contacts", conv.GetString("contact"))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	msgs, err := r.App.FindRecordsByFilter("messages", "conversation = {:c} && direction != 'activity'", "-created", transcriptSize, 0, dbx.Params{"c": conv.Id})
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	slices.Reverse(msgs)
+	r.ensureTranscripts(ctx, msgs)
+	images := recentImages(agent, msgs)
 
 	var b strings.Builder
 	now := r.Now().UTC()
@@ -686,6 +694,9 @@ func (r *Runner) contextMessage(conv *core.Record, manual bool) (string, error) 
 	b.WriteString("\n<transcript>\n")
 	b.WriteString(r.transcript(msgs))
 	b.WriteString("</transcript>\n\n")
+	if len(images) > 0 {
+		fmt.Fprintf(&b, "The customer's %d most recent photo(s) follow this message, oldest first.\n\n", len(images))
+	}
 	last := ""
 	if len(msgs) > 0 {
 		last = msgs[len(msgs)-1].GetString("direction")
@@ -698,7 +709,7 @@ func (r *Runner) contextMessage(conv *core.Record, manual bool) (string, error) 
 	default:
 		b.WriteString("Review the conversation and take the next step, if any.")
 	}
-	return b.String(), nil
+	return b.String(), images, nil
 }
 
 // transcript renders messages for the model, oldest first.
@@ -713,7 +724,9 @@ func (r *Runner) transcript(msgs []*core.Record) string {
 			who = "private note (team only)"
 		}
 		body := m.GetString("body")
-		if n := len(m.GetStringSlice("attachments")); n > 0 {
+		if t := m.GetString("transcript"); t != "" {
+			body = strings.TrimSpace("[voice note, transcribed: " + t + "] " + body)
+		} else if n := len(m.GetStringSlice("attachments")); n > 0 {
 			body = strings.TrimSpace(fmt.Sprintf("[%s attachment] %s", m.GetString("kind"), body))
 		}
 		if body == "" {

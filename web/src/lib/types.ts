@@ -60,6 +60,8 @@ export interface Message extends RecordModel {
 	status: MessageStatus;
 	error: string;
 	meta: Record<string, unknown> | null;
+	/** Text of an inbound voice note, when transcription is set up. */
+	transcript?: string;
 	expand?: { sender_user?: User; sender_ai?: AIAgent };
 }
 
@@ -88,6 +90,7 @@ export interface AIAgent extends RecordModel {
 	max_ai_turns: number;
 	handoff_assignee: string;
 	knowledge: '' | 'off' | 'tool' | 'auto';
+	see_images: boolean;
 }
 
 export interface AIProvider extends RecordModel {
@@ -187,6 +190,10 @@ export interface Settings extends RecordModel {
 	embedding_provider: string;
 	embedding_model: string;
 	embedding_dimensions: number;
+	copilot_provider: string;
+	copilot_model: string;
+	transcription_provider: string;
+	transcription_model: string;
 }
 
 export const SETTINGS_ID = 'pdsettings00001';
@@ -386,3 +393,14 @@ export const KNOWLEDGE_MODES: { value: AIAgent['knowledge']; label: string; help
 	{ value: 'auto', label: 'Search tool + automatic', help: "Also adds the best matches for the customer's latest message before the agent starts. Faster and more reliable answers; uses a few more tokens." },
 	{ value: 'off', label: 'Off', help: 'The agent never reads the knowledge base.' }
 ];
+
+/* Saved replies (canned responses). */
+
+export interface CannedResponse extends RecordModel {
+	title: string;
+	shortcut: string;
+	body: string;
+	owner: string;
+	add_tags: string[] | null;
+	set_status: '' | Status;
+}

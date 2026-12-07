@@ -4,11 +4,15 @@
 	import { cn } from '#lib/utils.js';
 
 	let { children } = $props();
-	const links = [
-		{ href: '/settings/inboxes', label: 'WhatsApp inboxes' },
-		{ href: '/settings/users', label: 'Users' },
-		{ href: '/settings/general', label: 'General' }
+	const all = [
+		{ href: '/settings/inboxes', label: 'WhatsApp inboxes', admin: true },
+		{ href: '/settings/users', label: 'Users', admin: true },
+		{ href: '/settings/replies', label: 'Saved replies', admin: false },
+		{ href: '/settings/general', label: 'General', admin: true }
 	];
+	const links = $derived(all.filter((l) => auth.isAdmin || !l.admin));
+	// Agents manage their own saved replies; the rest is for admins.
+	const allowed = $derived(auth.isAdmin || page.url.pathname.startsWith('/settings/replies'));
 </script>
 
 <div class="flex h-full">
@@ -23,7 +27,7 @@
 		{/each}
 	</nav>
 	<div class="min-w-0 flex-1 overflow-y-auto">
-		{#if auth.isAdmin}
+		{#if allowed}
 			{@render children()}
 		{:else}
 			<p class="text-muted-foreground p-6 text-sm">Only admins can change settings.</p>

@@ -24,6 +24,8 @@ const (
 	Text       BlockType = "text"
 	ToolUse    BlockType = "tool_use"
 	ToolResult BlockType = "tool_result"
+	// Image is a picture in a user turn.
+	Image BlockType = "image"
 )
 
 // Block is one piece of a message.
@@ -38,6 +40,12 @@ type Block struct {
 	// ToolUseID ties a tool result to its call.
 	ToolUseID string `json:"tool_use_id,omitempty"`
 	IsError   bool   `json:"is_error,omitempty"`
+	// MediaType is an image's type: image/jpeg, image/png, image/gif or
+	// image/webp. Ref says where the runtime finds its bytes, and Data
+	// holds them for the request only, so stored run state stays small.
+	MediaType string `json:"media_type,omitempty"`
+	Ref       string `json:"ref,omitempty"`
+	Data      []byte `json:"-"`
 }
 
 // Message is one turn of the conversation with the model.

@@ -121,7 +121,7 @@ func (r *Runner) latestCustomerText(conv *core.Record) string {
 		if m.GetString("direction") != "in" {
 			break
 		}
-		if t := strings.TrimSpace(m.GetString("body")); t != "" {
+		if t := strings.TrimSpace(m.GetString("body") + " " + m.GetString("transcript")); t != "" {
 			parts = append([]string{t}, parts...)
 		}
 		if len(parts) == autoQueryMessages {

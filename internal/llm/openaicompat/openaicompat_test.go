@@ -129,3 +129,36 @@ func TestEmbed(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestImageParts(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&body)
+		io.WriteString(w, `{"model":"gpt-x","choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"A mug"}}],"usage":{}}`)
+	}))
+	defer srv.Close()
+	_, err := New(srv.URL, "").Complete(context.Background(), llm.Request{Model: "gpt-x", Messages: []llm.Message{{Role: llm.User, Blocks: []llm.Block{
+		{Type: llm.Text, Text: "Look"}, {Type: llm.Image, MediaType: "image/jpeg", Data: []byte("jpg")}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(body["messages"])
+	want := `[{"content":[{"text":"Look","type":"text"},{"image_url":{"url":"data:image/jpeg;base64,anBn"},"type":"image_url"}],"role":"user"}]`
+	if string(raw) != want {
+		t.Errorf("messages\n got %s\nwant %s", raw, want)
+	}
+}
+
+func TestTranscribe(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/audio/transcriptions" || r.FormValue("model") != "whisper-1" || r.Header.Get("Authorization") != "Bearer k" {
+			t.Errorf("%s %q", r.URL.Path, r.FormValue("model"))
+		}
+		io.WriteString(w, `{"text":"  hello  "}`)
+	}))
+	defer srv.Close()
+	text, err := New(srv.URL, "k").Transcribe(context.Background(), "whisper-1", "audio.ogg", []byte("OggS"))
+	if err != nil || text != "hello" {
+		t.Fatalf("%q %v", text, err)
+	}
+}

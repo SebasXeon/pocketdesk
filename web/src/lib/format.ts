@@ -76,3 +76,23 @@ export function viewFilter(view: string, userID: string): string {
 			return open;
 	}
 }
+
+/** REPLY_VARIABLES are the placeholders a saved reply may use. */
+export const REPLY_VARIABLES = ['{{contact.name}}', '{{contact.first_name}}', '{{contact.phone}}', '{{agent.name}}', '{{agent.first_name}}'];
+
+/** renderReply fills a saved reply's placeholders; unknown values become empty. */
+export function renderReply(body: string, v: { contact?: { name?: string; phone?: string } | null; agent?: { name?: string } | null }): string {
+	const contactName = v.contact?.name && v.contact.name !== 'Contact' ? v.contact.name : '';
+	const agentName = v.agent?.name ?? '';
+	const first = (s: string) => s.trim().split(/\s+/)[0] ?? '';
+	const values: Record<string, string> = {
+		'contact.name': contactName,
+		'contact.first_name': first(contactName),
+		'contact.phone': v.contact?.phone ? '+' + v.contact.phone : '',
+		'agent.name': agentName,
+		'agent.first_name': first(agentName)
+	};
+	return body
+		.replace(/\{\{\s*([a-z_.]+)\s*\}\}/g, (m, k: string) => (k in values ? values[k] : m))
+		.replace(/ +([,.!?])/g, '$1');
+}

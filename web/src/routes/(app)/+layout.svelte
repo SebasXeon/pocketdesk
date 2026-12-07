@@ -14,6 +14,7 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { pd } from '#lib/pb.js';
 	import { initials } from '#lib/format.js';
+	import NotificationWatcher from '#lib/components/NotificationWatcher.svelte';
 	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
@@ -41,7 +42,7 @@
 			{ href: '/contacts', match: '/contacts', label: 'Contacts', icon: Users },
 			{ href: '/ai/agents', match: '/ai', label: 'AI', icon: Bot, admin: true },
 			{ href: '/automations', match: '/automations', label: 'Automations', icon: Workflow, admin: true },
-			{ href: '/settings/inboxes', match: '/settings', label: 'Settings', icon: Settings, admin: true }
+			{ href: auth.isAdmin ? '/settings/inboxes' : '/settings/replies', match: '/settings', label: 'Settings', icon: Settings }
 		].filter((n) => !n.admin || auth.isAdmin)
 	);
 
@@ -105,6 +106,7 @@
 		<div class="flex min-w-0 flex-1 flex-col">
 			<div class="min-h-0 flex-1">
 				{@render children()}
+				<NotificationWatcher />
 			</div>
 			<footer class="text-muted-foreground border-t px-3 py-1 text-[11px]">
 				PocketDesk is free software under the

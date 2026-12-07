@@ -8,6 +8,7 @@ A small help desk for WhatsApp, with AI agents and automations.
 - **AI agents:** Claude (default) or any OpenAI-compatible model, with built-in and HTTP tools, human approval for risky tools, guardrails, run logs and handoff to a human.
 - **Knowledge base:** snippets the AI searches before answering, by meaning (embeddings) and by keywords.
 - **Automations:** rules that react to conversation events or to waiting time, and can run an AI agent.
+- **For the team:** saved replies typed with `/`, an AI copilot that drafts, rewrites, translates and summarizes, transcribed voice notes, and sound and browser notifications.
 
 PocketDesk is one Go binary built on [PocketBase](https://pocketbase.io) (SQLite), with a SvelteKit + shadcn-svelte frontend. It runs on a single node.
 
@@ -71,6 +72,13 @@ Contacts who hide their phone number arrive with a BSUID only. PocketDesk keys c
 4. **AI → Knowledge** (recommended): write snippets with your policies, prices and FAQs. Under *Embeddings*, choose an OpenAI-compatible embedding model (OpenAI `text-embedding-3-small`, Voyage AI, Ollama `nomic-embed-text` or Gemini) so agents find answers by meaning; without one, search matches keywords only. *Search preview* shows what an agent would read for a question. Each agent chooses, under *Knowledge base*, whether it uses the search tool, also gets the best matches automatically, or ignores the knowledge base.
 5. **Settings → General:** turn AI on and choose the default agent. The switch stops every run at once.
 6. Run an agent by hand from a conversation's **AI** tab, or let a rule run it (next section).
+7. **Settings → General → Voice notes** (optional): pick an OpenAI-compatible provider with an `/audio/transcriptions` API (OpenAI `whisper-1` or `gpt-4o-mini-transcribe`, Groq `whisper-large-v3-turbo`). Customers' voice notes are then transcribed, shown in the thread and read by agents. An agent can also see the customer's latest photos: turn on *See the customer's photos* on the agent (the model must accept images).
+
+## Helping your team write
+
+- **Saved replies:** under **Settings → Saved replies**, everyone can keep their own replies and admins can share replies with the team. Type `/` in the composer, or press the speech-bubble button, to insert one. Replies can use `{{contact.name}}`, `{{contact.first_name}}`, `{{contact.phone}}`, `{{agent.name}}` and `{{agent.first_name}}`, and can add tags or set a status after sending.
+- **AI copilot:** the ✨ button in the composer suggests a reply from the conversation and the knowledge base, rewrites your draft (friendlier, shorter, more formal, fixed spelling, or your own instruction), translates it, or summarizes the conversation for a teammate. Nothing is sent until you send it, and **Undo AI** brings your draft back. It uses the model under **Settings → General → Copilot**, or the default agent's, and follows the AI switch.
+- **Notifications:** PocketDesk plays a sound for new customer messages in your and unassigned conversations, assignments to you and AI handoffs. Turn on browser notifications under **Account** to be alerted while the tab is in the background.
 
 A human reply or **Take over** pauses the AI on that conversation. The AI hands off to a human when it asks to, when it refuses, when it hits a limit, or when something fails. Handed-off conversations appear under **Needs human**. Every run is logged step by step under **AI → Run log**.
 

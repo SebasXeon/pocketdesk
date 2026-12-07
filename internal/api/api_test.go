@@ -275,3 +275,38 @@ func TestCleanTags(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestSavedReplyRules(t *testing.T) {
+	withReplies := func(tb testing.TB) *tests.TestApp {
+		a := factory("")(tb)
+		testutil.MustSave(tb, a, "canned_responses", map[string]any{"id": "cannedshared001", "title": "Hi", "shortcut": "hi", "body": "Hello"})
+		testutil.MustSave(tb, a, "canned_responses", map[string]any{"id": "cannedadmin0001", "title": "Mine", "shortcut": "mine", "body": "Admin only", "owner": adminID})
+		return a
+	}
+	// Agents see shared replies and their own, never another person's.
+	run(t, agentID, tests.ApiScenario{
+		Name: "agent lists", Method: http.MethodGet, URL: "/api/collections/canned_responses/records",
+		TestAppFactory: withReplies, ExpectedStatus: 200,
+		ExpectedContent: []string{`"totalItems":1`, `"cannedshared001"`}, NotExpectedContent: []string{"cannedadmin0001"},
+	})
+	run(t, agentID, tests.ApiScenario{
+		Name: "agent creates own", Method: http.MethodPost, URL: "/api/collections/canned_responses/records",
+		Body:           strings.NewReader(`{"title":"Bye","shortcut":"bye","body":"Bye!","owner":"` + agentID + `"}`),
+		TestAppFactory: withReplies, ExpectedStatus: 200, ExpectedContent: []string{`"owner":"` + agentID + `"`},
+	})
+	run(t, agentID, tests.ApiScenario{
+		Name: "agent cannot create shared", Method: http.MethodPost, URL: "/api/collections/canned_responses/records",
+		Body:           strings.NewReader(`{"title":"Bye","shortcut":"bye","body":"Bye!"}`),
+		TestAppFactory: withReplies, ExpectedStatus: 400, ExpectedContent: []string{`"data":{}`},
+	})
+	run(t, agentID, tests.ApiScenario{
+		Name: "agent cannot edit shared", Method: http.MethodPatch, URL: "/api/collections/canned_responses/records/cannedshared001",
+		Body:           strings.NewReader(`{"body":"changed"}`),
+		TestAppFactory: withReplies, ExpectedStatus: 404, ExpectedContent: []string{`"data":{}`},
+	})
+	run(t, adminID, tests.ApiScenario{
+		Name: "admin edits shared", Method: http.MethodPatch, URL: "/api/collections/canned_responses/records/cannedshared001",
+		Body:           strings.NewReader(`{"body":"changed"}`),
+		TestAppFactory: withReplies, ExpectedStatus: 200, ExpectedContent: []string{`"body":"changed"`},
+	})
+}

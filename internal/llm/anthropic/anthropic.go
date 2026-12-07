@@ -5,6 +5,7 @@ package anthropic
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -157,6 +158,11 @@ func toParams(in []llm.Message) ([]sdk.BetaMessageParam, error) {
 				blocks = append(blocks, sdk.NewBetaToolUseBlock(b.ID, input, b.Name))
 			case llm.ToolResult:
 				blocks = append(blocks, sdk.NewBetaToolResultBlock(b.ToolUseID, b.Text, b.IsError))
+			case llm.Image:
+				if len(b.Data) > 0 {
+					blocks = append(blocks, sdk.NewBetaImageBlock(sdk.BetaBase64ImageSourceParam{
+						Data: base64.StdEncoding.EncodeToString(b.Data), MediaType: sdk.BetaBase64ImageSourceMediaType(b.MediaType)}))
+				}
 			}
 		}
 		if len(blocks) == 0 {
