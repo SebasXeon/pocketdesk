@@ -21,6 +21,7 @@ import (
 	"github.com/SebasXeon/pocketdesk/internal/crypto"
 	"github.com/SebasXeon/pocketdesk/internal/events"
 	"github.com/SebasXeon/pocketdesk/internal/jobs"
+	"github.com/SebasXeon/pocketdesk/internal/knowledge"
 	"github.com/SebasXeon/pocketdesk/internal/llm"
 	"github.com/SebasXeon/pocketdesk/internal/outbound"
 	"github.com/SebasXeon/pocketdesk/internal/secrets"
@@ -494,5 +495,96 @@ func TestGuardedClient(t *testing.T) {
 	}
 	if _, err := GuardedClient(true).Get(srv.URL); err != nil {
 		t.Fatalf("allowPrivate: %v", err)
+	}
+}
+
+// fakeKB answers every search with one hit.
+type fakeKB struct {
+	queries []string
+	agents  []string
+	none    bool
+}
+
+func (k *fakeKB) Available(_ core.App, agentID string) bool { return !k.none }
+
+func (k *fakeKB) Search(_ context.Context, _ core.App, query, agentID string, n int) (knowledge.Result, error) {
+	k.queries = append(k.queries, query)
+	k.agents = append(k.agents, agentID)
+	return knowledge.Result{Semantic: true, Hits: []knowledge.Hit{{ChunkID: 7, Item: "kb1", Title: "Shipping", Heading: "Europe",
+		Text: "We ship to Spain in 3 days.", Score: 0.03, Similarity: 0.81, Semantic: true}}}, nil
+}
+
+func TestKnowledgeTool(t *testing.T) {
+	f := newFixture(t,
+		toolTurn(call("t1", KnowledgeToolName, `{"query":"shipping Spain"}`)),
+		endTurn("done"))
+	kb := &fakeKB{}
+	f.r.Knowledge = kb
+	f.run(t, TriggerManual)
+
+	req := f.model.reqs[0]
+	found := false
+	for _, d := range req.Tools {
+		found = found || d.Name == KnowledgeToolName
+	}
+	if !found || !strings.Contains(req.System, "Knowledge base:") {
+		t.Fatal("the agent should get the knowledge tool and prompt")
+	}
+	if strings.Contains(req.Messages[0].Blocks[0].Text, "<knowledge>") {
+		t.Error("tool mode must not retrieve automatically")
+	}
+	if len(kb.queries) != 1 || kb.queries[0] != "shipping Spain" || kb.agents[0] != f.agent.Id {
+		t.Fatalf("searches %v by %v", kb.queries, kb.agents)
+	}
+	res := f.model.reqs[1].Messages[2].Blocks[0]
+	if res.Type != llm.ToolResult || !strings.Contains(res.Text, "[1] Shipping › Europe\nWe ship to Spain in 3 days.") {
+		t.Errorf("tool result %+v", res)
+	}
+}
+
+func TestKnowledgeAutoAndOff(t *testing.T) {
+	f := newFixture(t, endTurn("done"))
+	kb := &fakeKB{}
+	f.r.Knowledge = kb
+	f.agent.Set("knowledge", KnowledgeModeAuto)
+	if err := f.app.Save(f.agent); err != nil {
+		t.Fatal(err)
+	}
+	run := f.run(t, "event")
+
+	first := f.model.reqs[0].Messages[0].Blocks[0].Text
+	if !strings.Contains(first, "<knowledge>") || !strings.Contains(first, "We ship to Spain in 3 days.") {
+		t.Fatalf("auto mode should add excerpts:\n%s", first)
+	}
+	if len(kb.queries) != 1 || kb.queries[0] != "Do you ship to Spain?" {
+		t.Errorf("auto query %v", kb.queries)
+	}
+	steps, _ := f.app.FindRecordsByFilter("ai_run_steps", "run = {:r} && kind = 'retrieval'", "", 0, 0, dbx.Params{"r": run.Id})
+	if len(steps) != 1 || !strings.Contains(steps[0].GetString("output"), `"similarity":0.81`) {
+		t.Fatalf("retrieval step not logged: %v", steps)
+	}
+
+	// Off: no tool, no search.
+	f2 := newFixture(t, endTurn("done"))
+	kb2 := &fakeKB{}
+	f2.r.Knowledge = kb2
+	f2.agent.Set("knowledge", KnowledgeModeOff)
+	_ = f2.app.Save(f2.agent)
+	f2.run(t, "event")
+	for _, d := range f2.model.reqs[0].Tools {
+		if d.Name == KnowledgeToolName {
+			t.Error("knowledge off still offers the tool")
+		}
+	}
+	if len(kb2.queries) != 0 {
+		t.Error("knowledge off still searched")
+	}
+
+	// No knowledge for this agent: no tool either.
+	f3 := newFixture(t, endTurn("done"))
+	f3.r.Knowledge = &fakeKB{none: true}
+	f3.run(t, "event")
+	if strings.Contains(f3.model.reqs[0].System, "Knowledge base:") {
+		t.Error("an agent without knowledge should not get the knowledge prompt")
 	}
 }

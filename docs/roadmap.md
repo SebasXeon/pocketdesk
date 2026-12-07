@@ -93,7 +93,7 @@ Instagram DMs and Messenger use the same Meta Graph webhook and send API as What
 
 ## Decided order (2026-12-07)
 
-1. **Phase 1, milestone K1:**
+1. **Phase 1, milestone K1** (done 2026-12-07):
    - knowledge snippets (Markdown) with an OpenAI-compatible embeddings adapter (OpenAI, Voyage, Ollama, Gemini, OpenRouter);
    - hybrid search (vectors + FTS5);
    - the `search_knowledge_base` tool with optional auto-retrieve;

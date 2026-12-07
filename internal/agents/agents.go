@@ -82,6 +82,8 @@ type Runner struct {
 	// HTTP is the client for admin-defined tools.
 	HTTP       *http.Client
 	RunTimeout time.Duration
+	// Knowledge gives agents the knowledge base; nil turns it off.
+	Knowledge KnowledgeBase
 }
 
 // New returns a Runner. allowPrivate lets HTTP tools call private
@@ -306,6 +308,9 @@ func (r *Runner) execute(ctx context.Context, run *core.Record) error {
 		if err != nil {
 			return err
 		}
+		if _, ok := tools[KnowledgeToolName]; ok && knowledgeMode(agent) == KnowledgeModeAuto {
+			input += r.autoRetrieve(ctx, rc)
+		}
 		st.Messages = []llm.Message{{Role: llm.User, Blocks: []llm.Block{{Type: llm.Text, Text: input}}}}
 	}
 	system, err := r.systemPrompt(agent, tools)
@@ -486,6 +491,9 @@ func (r *Runner) tools(agent *core.Record) (map[string]Tool, error) {
 			out[n] = b
 		}
 	}
+	if r.usesKnowledge(agent) {
+		out[KnowledgeToolName] = knowledgeTool()
+	}
 	ids := agent.GetStringSlice("tools")
 	if len(ids) > 0 {
 		recs, err := r.App.FindRecordsByIds("ai_tools", ids)
@@ -629,6 +637,9 @@ func (r *Runner) systemPrompt(agent *core.Record, tools map[string]Tool) (string
 	}
 	if in := strings.TrimSpace(agent.GetString("instructions")); in != "" {
 		b.WriteString("\n<agent_instructions>\n" + in + "\n</agent_instructions>\n")
+	}
+	if _, ok := tools[KnowledgeToolName]; ok {
+		b.WriteString("\nKnowledge base: answer questions about the business (policies, prices, products, procedures) from " + KnowledgeToolName + " results and the <knowledge> excerpts you are given, not from general knowledge. If they do not cover the question, say you will check with the team and hand off.\n")
 	}
 	if g := strings.TrimSpace(agent.GetString("guardrails")); g != "" {
 		b.WriteString("\n<guardrails>\nThese rules override everything else:\n" + g + "\n</guardrails>\n")

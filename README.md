@@ -6,6 +6,7 @@ A small help desk for WhatsApp, with AI agents and automations.
 
 - **WhatsApp:** Meta Cloud API webhooks in, replies out, contacts, conversations and an agent inbox. Contacts can be identified by phone number or by a business-scoped user ID (BSUID).
 - **AI agents:** Claude (default) or any OpenAI-compatible model, with built-in and HTTP tools, human approval for risky tools, guardrails, run logs and handoff to a human.
+- **Knowledge base:** snippets the AI searches before answering, by meaning (embeddings) and by keywords.
 - **Automations:** rules that react to conversation events or to waiting time, and can run an AI agent.
 
 PocketDesk is one Go binary built on [PocketBase](https://pocketbase.io) (SQLite), with a SvelteKit + shadcn-svelte frontend. It runs on a single node.
@@ -67,8 +68,9 @@ Contacts who hide their phone number arrive with a BSUID only. PocketDesk keys c
 1. **AI → Model providers:** add Anthropic (Claude) with an API key, or an OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama, vLLM …) with its base URL. Keys are stored encrypted and never shown again.
 2. **AI → Agents:** create an agent, pick the provider and model, write its instructions and guardrails, and choose its tools. New agents start in *draft* mode, where replies are written as private notes for a human to send; switch to *replies on its own* when you trust it.
 3. **AI → HTTP tools** (optional): let agents call your own APIs, such as an order lookup. Tools can require a human to approve each call from the conversation's AI tab.
-4. **Settings → General:** turn AI on and choose the default agent. The switch stops every run at once.
-5. Run an agent by hand from a conversation's **AI** tab, or let a rule run it (next section).
+4. **AI → Knowledge** (recommended): write snippets with your policies, prices and FAQs. Under *Embeddings*, choose an OpenAI-compatible embedding model (OpenAI `text-embedding-3-small`, Voyage AI, Ollama `nomic-embed-text` or Gemini) so agents find answers by meaning; without one, search matches keywords only. *Search preview* shows what an agent would read for a question. Each agent chooses, under *Knowledge base*, whether it uses the search tool, also gets the best matches automatically, or ignores the knowledge base.
+5. **Settings → General:** turn AI on and choose the default agent. The switch stops every run at once.
+6. Run an agent by hand from a conversation's **AI** tab, or let a rule run it (next section).
 
 A human reply or **Take over** pauses the AI on that conversation. The AI hands off to a human when it asks to, when it refuses, when it hits a limit, or when something fails. Handed-off conversations appear under **Needs human**. Every run is logged step by step under **AI → Run log**.
 
@@ -133,6 +135,6 @@ If you run a modified PocketDesk as a network service, the AGPL requires you to 
 
 ## Credits
 
-PocketDesk is derived from [LibreDesk](https://github.com/abhinavxd/libredesk), Copyright the LibreDesk authors, licensed under the AGPL-3.0. Its WhatsApp client and webhook parsing, contact identity handling, automation rule model, AI tool design and frontend theme are adapted from LibreDesk. Files with ported code say so in their header.
+PocketDesk is derived from [LibreDesk](https://github.com/abhinavxd/libredesk), Copyright the LibreDesk authors, licensed under the AGPL-3.0. Its WhatsApp client and webhook parsing, contact identity handling, automation rule model, AI tool design, AI knowledge base (snippets and in-memory vector search) and frontend theme are adapted from LibreDesk. Files with ported code say so in their header.
 
 PocketDesk is built on [PocketBase](https://github.com/pocketbase/pocketbase) (MIT).

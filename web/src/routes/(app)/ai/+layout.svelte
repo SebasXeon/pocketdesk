@@ -6,6 +6,7 @@
 	let { children } = $props();
 	const links = [
 		{ href: '/ai/agents', label: 'Agents' },
+		{ href: '/ai/knowledge', label: 'Knowledge' },
 		{ href: '/ai/providers', label: 'Model providers' },
 		{ href: '/ai/tools', label: 'HTTP tools' },
 		{ href: '/ai/runs', label: 'Run log' }

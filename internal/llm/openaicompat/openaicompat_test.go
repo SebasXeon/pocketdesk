@@ -5,9 +5,11 @@ package openaicompat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/SebasXeon/pocketdesk/internal/llm"
@@ -92,5 +94,38 @@ func TestErrors(t *testing.T) {
 	}
 	if _, err := New(srv.URL, "").Complete(context.Background(), llm.Request{}); err == nil {
 		t.Fatal("a missing model must fail")
+	}
+}
+
+func TestEmbed(t *testing.T) {
+	var got embedRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/embeddings" || r.Header.Get("Authorization") != "Bearer k" {
+			t.Errorf("request %s auth %q", r.URL.Path, r.Header.Get("Authorization"))
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		// Answer out of order, as servers may.
+		fmt.Fprint(w, `{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}`)
+	}))
+	defer srv.Close()
+	p := New(srv.URL+"/v1", "k")
+	vecs, err := p.Embed(context.Background(), "m", 2, []string{"a", ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "m" || got.Dimensions != 2 || got.Input[1] != " " {
+		t.Errorf("request %+v", got)
+	}
+	if vecs[0][0] != 1 || vecs[1][1] != 1 {
+		t.Errorf("vectors %v", vecs)
+	}
+
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(401)
+		fmt.Fprint(w, `{"error":{"message":"bad key"}}`)
+	}))
+	defer bad.Close()
+	if _, err := New(bad.URL, "x").Embed(context.Background(), "m", 0, []string{"a"}); err == nil || !strings.Contains(err.Error(), "bad key") {
+		t.Errorf("error = %v", err)
 	}
 }

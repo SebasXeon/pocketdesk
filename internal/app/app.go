@@ -24,6 +24,7 @@ import (
 	"github.com/SebasXeon/pocketdesk/internal/events"
 	"github.com/SebasXeon/pocketdesk/internal/ingest"
 	"github.com/SebasXeon/pocketdesk/internal/jobs"
+	"github.com/SebasXeon/pocketdesk/internal/knowledge"
 	"github.com/SebasXeon/pocketdesk/internal/outbound"
 	"github.com/SebasXeon/pocketdesk/internal/webhook"
 	"github.com/SebasXeon/pocketdesk/internal/whatsapp"
@@ -131,6 +132,12 @@ func registerFeatures(svc *Services, e *core.ServeEvent) error {
 	runner := agents.New(svc.App, svc.Cipher, out, svc.Queue, svc.Emit, svc.Cfg.AIToolsAllowPrivate)
 	runner.Register(svc.Queue)
 	svc.Agents = runner
+
+	kb := knowledge.New(svc.App, svc.Cipher, svc.Queue)
+	if err := kb.Register(e); err != nil {
+		return err
+	}
+	runner.Knowledge = kb
 
 	svc.API = &api.API{Cfg: svc.Cfg, Cipher: svc.Cipher, Sender: out, Client: wa, Emit: svc.Emit,
 		Hooks: api.Hooks{RunAgent: runner.RunAgent, ApproveTool: runner.Approve}}

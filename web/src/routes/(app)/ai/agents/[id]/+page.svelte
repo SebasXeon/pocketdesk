@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { pb, errorMessage, type User } from '#lib/pb.js';
-	import { BUILTIN_TOOLS, CLAUDE_MODELS, type AIAgent, type AIProvider, type AITool } from '#lib/types.js';
+	import { BUILTIN_TOOLS, CLAUDE_MODELS, KNOWLEDGE_MODES, type AIAgent, type AIProvider, type AITool } from '#lib/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -52,7 +52,7 @@
 				name: f.name, enabled: f.enabled, provider: f.provider, model: f.model.trim(), effort: f.effort,
 				instructions: f.instructions, guardrails: f.guardrails, builtin_tools: f.builtin_tools, tools: f.tools,
 				mode: f.mode, max_steps: f.max_steps, max_replies_per_run: f.max_replies_per_run, max_ai_turns: f.max_ai_turns,
-				handoff_assignee: f.handoff_assignee
+				handoff_assignee: f.handoff_assignee, knowledge: f.knowledge || 'tool'
 			});
 			toast.success('Agent saved');
 		} catch (err) {
@@ -134,6 +134,19 @@
 					<Textarea id="gr" rows={4} bind:value={form.guardrails} placeholder={'Never promise refunds.\nNever share another customer\'s data.\nHand off any complaint about a delivery driver.'} />
 					<p class="text-muted-foreground text-xs">Rules that override everything else. Limits below are enforced in code, whatever the model says.</p>
 				</div>
+			</Card.Content>
+		</Card.Root>
+
+		<Card.Root>
+			<Card.Header><Card.Title>Knowledge base</Card.Title></Card.Header>
+			<Card.Content class="grid gap-2">
+				{#each KNOWLEDGE_MODES as m (m.value)}
+					<label class="flex items-start gap-2 text-sm">
+						<input type="radio" name="knowledge" class="mt-1" value={m.value} checked={(form.knowledge || 'tool') === m.value} onchange={() => form && (form.knowledge = m.value)} />
+						<span><span class="font-medium">{m.label}</span><span class="text-muted-foreground block text-xs">{m.help}</span></span>
+					</label>
+				{/each}
+				<p class="text-muted-foreground text-xs">Write what it should know under <a class="underline" href="/ai/knowledge">AI → Knowledge</a>. Items can be limited to some agents.</p>
 			</Card.Content>
 		</Card.Root>
 

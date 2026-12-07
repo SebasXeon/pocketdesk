@@ -87,6 +87,7 @@ export interface AIAgent extends RecordModel {
 	max_replies_per_run: number;
 	max_ai_turns: number;
 	handoff_assignee: string;
+	knowledge: '' | 'off' | 'tool' | 'auto';
 }
 
 export interface AIProvider extends RecordModel {
@@ -139,7 +140,7 @@ export interface AIRun extends RecordModel {
 export interface AIRunStep extends RecordModel {
 	run: string;
 	seq: number;
-	kind: 'llm_call' | 'tool_call' | 'tool_result' | 'approval' | 'handoff' | 'note' | 'error';
+	kind: 'llm_call' | 'tool_call' | 'tool_result' | 'approval' | 'handoff' | 'note' | 'error' | 'retrieval';
 	name: string;
 	tool_use_id: string;
 	input: unknown;
@@ -183,6 +184,9 @@ export interface Settings extends RecordModel {
 	ai_enabled: boolean;
 	default_ai_agent: string;
 	workspace_instructions: string;
+	embedding_provider: string;
+	embedding_model: string;
+	embedding_dimensions: number;
 }
 
 export const SETTINGS_ID = 'pdsettings00001';
@@ -331,4 +335,54 @@ export const RULE_ACTIONS: { value: string; label: string; kind: ActionValueKind
 	{ value: 'handoff', label: 'Hand off to a human (pause AI, flag)', kind: 'none' },
 	{ value: 'pause_ai', label: 'Pause the AI', kind: 'none' },
 	{ value: 'resume_ai', label: 'Resume the AI', kind: 'none' }
+];
+
+/* Knowledge base: mirror internal/knowledge. */
+
+export type IndexStatus = '' | 'pending' | 'indexing' | 'ready' | 'failed' | 'disabled';
+
+export interface KnowledgeItem extends RecordModel {
+	kind: 'snippet';
+	title: string;
+	content: string;
+	enabled: boolean;
+	agents: string[];
+	index_status: IndexStatus;
+	index_error: string;
+	chunk_count: number;
+	indexed_at: string;
+}
+
+export interface KnowledgeHit {
+	chunk_id: number;
+	item: string;
+	title: string;
+	heading: string;
+	text: string;
+	score: number;
+	similarity: number;
+	semantic: boolean;
+	keyword: boolean;
+}
+
+export interface KnowledgeSearch {
+	hits: KnowledgeHit[];
+	semantic: boolean;
+	warning?: string;
+}
+
+export interface KnowledgeStatus {
+	configured: boolean;
+	error?: string;
+	model: string;
+	dimensions: number;
+	vectors: number;
+	chunks: number;
+	items: Partial<Record<IndexStatus, number>>;
+}
+
+export const KNOWLEDGE_MODES: { value: AIAgent['knowledge']; label: string; help: string }[] = [
+	{ value: 'tool', label: 'Search tool', help: 'The agent searches the knowledge base when it needs to.' },
+	{ value: 'auto', label: 'Search tool + automatic', help: "Also adds the best matches for the customer's latest message before the agent starts. Faster and more reliable answers; uses a few more tokens." },
+	{ value: 'off', label: 'Off', help: 'The agent never reads the knowledge base.' }
 ];

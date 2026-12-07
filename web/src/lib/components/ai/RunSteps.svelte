@@ -38,9 +38,17 @@
 				return 'Handed off';
 			case 'error':
 				return 'Error';
+			case 'retrieval':
+				return 'Knowledge retrieved';
 			default:
 				return s.kind;
 		}
+	}
+
+	type HitSummary = { title: string; heading: string; similarity: number; keyword: boolean; semantic: boolean; text: string };
+
+	function hits(o: Record<string, unknown>): HitSummary[] {
+		return Array.isArray(o.hits) ? (o.hits as HitSummary[]) : [];
 	}
 
 	function out(s: AIRunStep): Record<string, unknown> {
@@ -69,6 +77,23 @@
 			{/if}
 			{#if s.kind === 'tool_call' && (o.result || o.error)}
 				<pre class={cn('mt-1 max-h-40 overflow-auto rounded p-1 whitespace-pre-wrap', s.is_error ? 'bg-destructive/10' : 'bg-muted')}>{o.result ?? o.error}</pre>
+			{/if}
+			{#if s.kind === 'retrieval'}
+				{@const q = (s.input as { query?: string } | null)?.query}
+				{#if q}<p class="text-muted-foreground mt-1 truncate">For: “{q}”</p>{/if}
+				{#if o.error}<p class="text-destructive mt-1">{o.error}</p>{/if}
+				{#if o.warning}<p class="text-muted-foreground mt-1">{o.warning}</p>{/if}
+				<ul class="mt-1 grid gap-1">
+					{#each hits(o) as h, i (i)}
+						<li class={cn(!compact && 'bg-muted rounded p-1')}>
+							<span class="font-medium">{h.title}{h.heading ? ` › ${h.heading}` : ''}</span>
+							<span class="text-muted-foreground">{h.semantic ? `${(h.similarity * 100).toFixed(0)}% similar` : ''}{h.semantic && h.keyword ? ' · ' : ''}{h.keyword ? 'keyword match' : ''}</span>
+							{#if !compact}<p class="mt-0.5 line-clamp-3 whitespace-pre-wrap">{h.text}</p>{/if}
+						</li>
+					{:else}
+						<li class="text-muted-foreground">Nothing matched.</li>
+					{/each}
+				</ul>
 			{/if}
 			{#if s.kind === 'handoff' || s.kind === 'error'}
 				<p class="mt-1 whitespace-pre-wrap">{o.reason ?? o.error}{o.summary ? `\n${o.summary}` : ''}</p>
