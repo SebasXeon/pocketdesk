@@ -59,6 +59,13 @@ const (
 	transcriptSize    = 30
 )
 
+const sendReplyTool = "send_reply"
+
+// unsentReplyReminder is sent when the model ends its turn with text but no
+// send_reply call: that text never reaches the customer.
+const unsentReplyReminder = "Your last message was plain text, and plain text is NOT sent to the customer: they have received nothing. " +
+	"If it was meant for the customer, call send_reply now with that text. If nothing should be sent, stop without calling any tool."
+
 // Errors returned by Start.
 var (
 	ErrAIDisabled = errors.New("AI is turned off in the general settings")
@@ -125,6 +132,9 @@ type state struct {
 	Seq      int           `json:"seq"`
 	Depth    int           `json:"depth"`
 	Pending  *pendingTurn  `json:"pending,omitempty"`
+	// Nudged is set once the run has reminded the model that its text
+	// reply was not sent.
+	Nudged bool `json:"nudged,omitempty"`
 }
 
 // pendingTurn holds the tool calls of the last assistant turn.
@@ -387,6 +397,14 @@ func (r *Runner) execute(ctx context.Context, run *core.Record) error {
 				return err
 			}
 		case llm.StopEndTurn:
+			// Models often write the answer as plain text instead of calling
+			// send_reply. Remind them once rather than drop the reply.
+			if _, ok := tools[sendReplyTool]; ok && st.Replies == 0 && !st.Nudged && st.Calls < maxSteps && strings.TrimSpace(resp.Text()) != "" {
+				st.Nudged = true
+				r.step(rc, "note", map[string]any{"name": "reminder", "output": map[string]string{"text": "The model answered in text without calling send_reply; it was reminded once."}})
+				st.Messages = append(st.Messages, llm.Message{Role: llm.User, Blocks: []llm.Block{{Type: llm.Text, Text: unsentReplyReminder}}})
+				continue
+			}
 			return r.finish(run, &st, StatusCompleted, "")
 		case llm.StopRefusal:
 			r.handoff(rc, "The AI model declined to continue: "+resp.StopDetail, "")
@@ -628,7 +646,7 @@ func (r *Runner) systemPrompt(agent *core.Record, tools map[string]Tool) (string
 	var b strings.Builder
 	b.WriteString("You are a customer support agent answering customers on WhatsApp for a business, inside the PocketDesk help desk. Human agents work alongside you and can see everything you do.\n\n")
 	b.WriteString("How you work:\n")
-	b.WriteString("- You act only through tools. Your text output is not sent to anyone; to talk to the customer, call send_reply.\n")
+	b.WriteString("- You act only through tools. Your text output is not sent to anyone; to talk to the customer, call send_reply. Never write your answer as plain text: put it in send_reply.\n")
 	b.WriteString("- Keep replies short, friendly and in the customer's language. Send one reply per customer message unless more is truly needed.\n")
 	b.WriteString("- When you cannot help, the customer asks for a person, or the matter needs a human decision (refunds, complaints, anything you are unsure about), call handoff_to_human with a clear summary.\n")
 	b.WriteString("- Never invent facts, prices, policies or order details. Use tools to look things up, or say you will check with the team and hand off.\n")

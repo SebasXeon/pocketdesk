@@ -34,11 +34,23 @@ type script struct {
 	mu    sync.Mutex
 	steps []func(req llm.Request) (*llm.Response, error)
 	reqs  []llm.Request
+	// answerReminders sends the unsent-reply reminder to the script too.
+	answerReminders bool
+}
+
+func isReminder(req llm.Request) bool {
+	last := req.Messages[len(req.Messages)-1]
+	return last.Role == llm.User && len(last.Blocks) == 1 && last.Blocks[0].Text == unsentReplyReminder
 }
 
 func (s *script) Complete(_ context.Context, req llm.Request) (*llm.Response, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Most scripts end with a text turn after their tools; answer the
+	// unsent-reply reminder with silence unless a test scripts it.
+	if !s.answerReminders && isReminder(req) {
+		return &llm.Response{Message: llm.Message{Role: llm.Assistant}, Stop: llm.StopEndTurn}, nil
+	}
 	s.reqs = append(s.reqs, req)
 	if len(s.reqs) > len(s.steps) {
 		return nil, errors.New("script exhausted")
@@ -641,5 +653,33 @@ func TestCopilot(t *testing.T) {
 	}
 	if got := f.messages(t, "out"); len(got) != 0 {
 		t.Errorf("the copilot must not send anything, sent %d", len(got))
+	}
+}
+
+func TestUnsentTextReminded(t *testing.T) {
+	f := newFixture(t,
+		endTurn("Yes, we ship to Spain in 3 days."),
+		toolTurn(call("t1", "send_reply", `{"text":"Yes, we ship to Spain in 3 days."}`)),
+		endTurn("Sent."))
+	f.model.answerReminders = true
+	run := f.run(t, "event")
+	if run.GetString("status") != StatusCompleted || len(f.model.reqs) != 3 {
+		t.Fatalf("status %s after %d calls", run.GetString("status"), len(f.model.reqs))
+	}
+	if !isReminder(f.model.reqs[1]) {
+		t.Error("the second call should carry the reminder")
+	}
+	if out := f.messages(t, "out"); len(out) != 1 || out[0].GetString("body") != "Yes, we ship to Spain in 3 days." {
+		t.Fatalf("sent %v", out)
+	}
+	if !strings.Contains(kinds(f.steps(t, run.Id)), "note") {
+		t.Error("the reminder should be logged")
+	}
+
+	// Reminded once only: a model that keeps answering in text ends the run.
+	f2 := newFixture(t, endTurn("Hello"), endTurn("Hello again"))
+	f2.model.answerReminders = true
+	if run := f2.run(t, "event"); run.GetString("status") != StatusCompleted || len(f2.model.reqs) != 2 || len(f2.messages(t, "out")) != 0 {
+		t.Fatalf("status %s, %d calls", run.GetString("status"), len(f2.model.reqs))
 	}
 }
